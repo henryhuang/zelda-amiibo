@@ -312,7 +312,12 @@
 			"toy": "sidon-1.jpeg",
 			"box": "sidon-2.jpeg"
 		},
-		"detail": "https://www.nintendo.com/us/amiibo/detail/sidon-the-legend-of-zelda-tears-of-the-kingdom-series/"
+		"detail": "https://www.nintendo.com/us/amiibo/detail/sidon-the-legend-of-zelda-tears-of-the-kingdom-series/",
+		"status": "collected",
+		"collectedInfo": {
+			"collectDate": "2026.12.11",
+			"price": 68.6
+		}
 	},
 	{
 		"id": "toon-link",
