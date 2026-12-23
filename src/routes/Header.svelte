@@ -9,8 +9,8 @@
 	let { title }: { title?: string } = $props();
 	const links = [
 		{ href: '/', label: '收藏图鉴', icon: BookOpen },
-		{ href: '/rewards', label: '游戏掉落', icon: Gift },
-		{ href: '/random', label: '随机抽取', icon: Shuffle }
+		{ href: '/rewards/', label: '游戏掉落', icon: Gift },
+		{ href: '/random/', label: '随机抽取', icon: Shuffle }
 	];
 	const active = $derived(
 		links.find((link) => link.href !== '/' && page.url.pathname.startsWith(link.href)) ?? links[0]

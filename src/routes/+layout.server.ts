@@ -2,6 +2,7 @@ import { loadAmiibosWithFallback } from '$lib/data/loader';
 import { CONFIG } from '$lib/config';
 
 export const prerender = true;
+export const trailingSlash = 'always';
 
 const { AMIIBO_IMG_ENDPOINT } = CONFIG;
 
