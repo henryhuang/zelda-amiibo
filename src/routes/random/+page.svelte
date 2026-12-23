@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { onDestroy, onMount } from 'svelte';
-	import { amiibos, collectedInfo } from '../../store';
+	import { amiibos, catalogNumbers, collectedInfo } from '../../store';
 	import { CONFIG } from '$lib/config';
 	import { formatDate } from '$lib/utils/commonUtil';
 
@@ -110,9 +110,9 @@
 
 <section class="random-page" aria-labelledby="random-title">
 	<header class="random-intro">
-		<p class="random-eyebrow">NEXT QUEST · 下一个收藏</p>
-		<h1 id="random-title">随机选出下一个收藏</h1>
-		<p>只从尚未拥有、也不在途的 Amiibo 中挑选。抽到谁，就想尽办法收藏它。</p>
+		<p class="random-eyebrow">NEXT QUEST</p>
+		<h1 id="random-title">下一个收藏</h1>
+		<p>从未收集的 Amiibo 中随机抽取一款，自动跳过在途手办。</p>
 		<div class="random-pool-summary" aria-label="随机池信息">
 			<span><strong>{available.length}</strong> 位等待收藏</span>
 			<span><strong>{inTransitCount}</strong> 位正在路上</span>
@@ -127,12 +127,7 @@
 			<article class="random-card" aria-live="polite" aria-busy={isDrawing}>
 				<div class="random-card-topline">
 					<span>{isDrawing ? '命运正在转动' : '你的下一个目标'}</span>
-					<b
-						>NO. {String($amiibos.findIndex((item) => item.id === currentCard?.id) + 1).padStart(
-							2,
-							'0'
-						)}</b
-					>
+					<b>No. {$catalogNumbers.get(currentCard.id)}</b>
 				</div>
 				<div class="random-amiibo-image">
 					<img src={imageUrl(currentCard)} alt={isDrawing ? '' : currentCard.name} />
@@ -148,9 +143,7 @@
 			</article>
 		{:else}
 			<div class="random-card random-card-back" aria-hidden="true">
-				<img src="/images/totk-crest.png" alt="" />
 				<span>THE LEGEND OF ZELDA</span>
-				<strong>?</strong>
 				<small>AMIIBO COLLECTION</small>
 			</div>
 		{/if}
@@ -160,7 +153,7 @@
 		{#if available.length > 0}
 			<button class="random-draw-button" type="button" onclick={draw} disabled={isDrawing}>
 				<span aria-hidden="true">✦</span>
-				{selected ? '再选一个' : '开始随机选卡'}
+				{selected ? '再选一个' : '随机抽取'}
 			</button>
 		{:else}
 			<p class="random-complete">全部收集完成，海拉鲁已没有遗落的伙伴了。</p>
@@ -175,7 +168,7 @@
 				位候选。
 			</p>
 		{:else}
-			<p class="random-quest-note">最近抽中过的 5 位会暂时避开，给每一位候选公平的机会。</p>
+			<p class="random-quest-note">优先避开最近抽到的 5 款。</p>
 		{/if}
 	</div>
 </section>

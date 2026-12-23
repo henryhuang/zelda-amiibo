@@ -4,7 +4,6 @@ export interface AmiiboReward {
 	rare: string[];
 	common: string[];
 	note?: string;
-	status?: 'available' | 'announced';
 }
 
 export interface GameInfo {
@@ -132,9 +131,7 @@ const rewards: Record<GameId, Record<string, AmiiboReward>> = {
 		'zelda-and-loftwing': { rare: ['女神布料'], common: ['士兵弓或骑士弓', '草药', '蔬菜与植物'] },
 		'minerus-construct': {
 			rare: ['可在黑暗中部分发光的特殊滑翔帆布料'],
-			common: ['有助冒险的随机物品（详细掉落尚未公布）'],
-			note: '预计 2026 年 9 月 17 日发售；目前仅公布特殊布料与随机物品。',
-			status: 'announced'
+			common: ['有助冒险的随机物品']
 		}
 	},
 	botw: {
@@ -214,11 +211,7 @@ const rewards: Record<GameId, Record<string, AmiiboReward>> = {
 			common: ['草药与植物', '兽肉'],
 			note: '没有专属装备，宝箱主要为兽肉。'
 		},
-		'minerus-construct': {
-			...botwGeneric,
-			note: '预计 2026 年 9 月 17 日发售；任天堂仅确认可获得随机物品。',
-			status: 'announced'
-		}
+		'minerus-construct': botwGeneric
 	}
 };
 

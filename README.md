@@ -41,7 +41,7 @@ npm run dev
 VITE_AMIIBO_IMG_ENDPOINT=https://your-image-host.example.com
 ```
 
-运行或构建前需要保证该变量可用，否则页面中的 Amiibo 图片地址会无法正确生成。
+未配置该变量时，默认使用项目内的 `static/images/amiibo` 图片。
 
 ## 常用命令
 
@@ -58,3 +58,14 @@ npm run format    # 格式化代码
 
 - [项目说明](./docs/PROJECT.md)
 - [数据维护指南](./docs/DATA.md)
+
+## 游戏画面来源
+
+`static/images/zelda/` 中的素材来自任天堂官网和 RPG Site 收录的宣传原画，© Nintendo。本项目为非官方收藏图鉴。
+
+| 本地文件       | 用途                 | 素材来源                                                                                                                                                                                                        |
+| -------------- | -------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| kingdom\*.webp | 收藏馆横幅           | [《王国之泪》主视觉原画](https://images.rpgsite.net/image/da49c9a1/117806/original/TLOZ-Tears-of-the-Kingdom_Key-Visual.jpg)，4059 × 4051，另提供 1280 和 2560 像素宽的版本                                     |
+| glide.jpg      | 《王国之泪》掉落入口 | [任天堂《王国之泪》游戏截图 09](https://www.nintendo.com/eu/media/images/06_screenshots/games_5/nintendo_switch_6/nswitch_thelegendofzeldatearsofthekingdom_1/NSwitch_TheLegendOfZeldaTearsOfTheKingdom_09.jpg) |
+| field.jpg      | 随机抽取卡背         | [任天堂《王国之泪》游戏截图 13](https://www.nintendo.com/eu/media/images/06_screenshots/games_5/nintendo_switch_6/nswitch_thelegendofzeldatearsofthekingdom_1/NSwitch_TheLegendOfZeldaTearsOfTheKingdom_13.jpg) |
+| wild.jpg       | 《旷野之息》掉落入口 | [《旷野之息》官网主视觉](https://www.nintendo.com/jp/zelda/botw/assets/img/top/top_visual.jpg)                                                                                                                  |

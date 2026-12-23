@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { tick } from 'svelte';
-	import { amiibos } from '../../store';
+	import { amiibos, today } from '../../store';
 	import { CONFIG } from '$lib/config';
 	import {
 		games,
@@ -52,12 +52,12 @@
 <section class="rewards-page" aria-labelledby="rewards-title">
 	{#if !selectedGame}
 		<header class="rewards-landing-copy">
-			<p class="rewards-kicker">AMIIBO FIELD GUIDE · 游戏掉落图鉴</p>
-			<h1 id="rewards-title">今天要在哪片海拉鲁<br />召唤 Amiibo？</h1>
-			<p>先选择游戏，再查看每一款 Amiibo 能刷出的限定奖励、装备和常见素材。</p>
+			<p class="rewards-kicker">AMIIBO FIELD GUIDE</p>
+			<h1 id="rewards-title">游戏掉落图鉴</h1>
+			<p>选择游戏，查看每款 Amiibo 的限定奖励、装备和常见素材。</p>
 		</header>
 		<div class="game-choice-grid" aria-label="选择游戏">
-			{#each games as game}
+			{#each games as game (game.id)}
 				<button
 					class:totk={game.id === 'totk'}
 					class:botw={game.id === 'botw'}
@@ -85,7 +85,7 @@
 				<p>共 {$amiibos.length} 款 Amiibo。点击任意角色查看可刷出的物品。</p>
 			</div>
 			<div class="game-switcher" aria-label="切换游戏">
-				{#each games as game}<button
+				{#each games as game (game.id)}<button
 						class:active={selectedGame === game.id}
 						onclick={() => chooseGame(game)}>{game.name}</button
 					>{/each}
@@ -102,7 +102,7 @@
 					/><small>{filteredAmiibos.length} / {$amiibos.length}</small></label
 				>
 				<div class="rewards-card-grid">
-					{#each filteredAmiibos as amiibo}
+					{#each filteredAmiibos as amiibo (amiibo.id)}
 						{@const reward = getAmiiboReward(selectedGame, amiibo.id)}
 						<button
 							class="reward-amiibo-card"
@@ -115,10 +115,9 @@
 							>
 							<span class="reward-amiibo-copy"
 								><strong>{amiibo.name}</strong><small>{amiibo.nameEn}</small
-								>{#if reward.status === 'announced'}<em>尚未发售</em
-									>{:else if reward.rare.length}<em>{reward.rare.length} 类稀有奖励</em>{:else}<em
-										>通用掉落</em
-									>{/if}</span
+								>{#if amiibo.releaseDate > $today}<em>尚未发售</em>{:else if reward.rare.length}<em
+										>{reward.rare.length} 类稀有奖励</em
+									>{:else}<em>通用掉落</em>{/if}</span
 							>
 							<span class="reward-card-arrow" aria-hidden="true">›</span>
 						</button>
@@ -137,19 +136,19 @@
 						<p>{selectedAmiibo.series}</p>
 						<h2>{selectedAmiibo.name}</h2>
 						<small>{selectedAmiibo.nameEn}</small>
-						{#if selectedReward.status === 'announced'}<div class="reward-announced">
-								预告资料 · 2026.09.17 发售
+						{#if selectedAmiibo.releaseDate > $today}<div class="reward-announced">
+								预计 {selectedAmiibo.releaseDate} 发售
 							</div>{/if}
 						{#if selectedReward.rare.length}<section class="reward-group rare">
 								<h3><span>✦</span> 稀有 / 特殊奖励</h3>
 								<ul>
-									{#each selectedReward.rare as item}<li>{item}</li>{/each}
+									{#each selectedReward.rare as item (item)}<li>{item}</li>{/each}
 								</ul>
 							</section>{/if}
 						{#if selectedReward.common.length}<section class="reward-group common">
 								<h3><span>▦</span> 常见掉落</h3>
 								<ul>
-									{#each selectedReward.common as item}<li>{item}</li>{/each}
+									{#each selectedReward.common as item (item)}<li>{item}</li>{/each}
 								</ul>
 							</section>{/if}
 						{#if selectedReward.note}<p class="reward-note">
@@ -170,8 +169,10 @@
 			<strong>资料来源</strong>
 			<p>奖励名称已整理为便于查询的中文概览；完整概率与版本差异请查阅：</p>
 			<div>
-				{#each rewardSources as source}<a href={source.href} target="_blank" rel="noreferrer"
-						>{source.label} ↗</a
+				{#each rewardSources as source (source.href)}<a
+						href={source.href}
+						target="_blank"
+						rel="noreferrer">{source.label} ↗</a
 					>{/each}
 			</div>
 		</footer>

@@ -1,314 +1,325 @@
 <script lang="ts">
-	import { onMount } from 'svelte';
-	import { amiibos, collectedInfo, series } from '../../store';
-	import { CONFIG } from '$lib/config';
-	import { formatDate } from '$lib/utils/commonUtil';
+	import Search from '@lucide/svelte/icons/search';
+	import ChevronDown from '@lucide/svelte/icons/chevron-down';
+	import LayoutGrid from '@lucide/svelte/icons/layout-grid';
+	import List from '@lucide/svelte/icons/list';
+	import ArrowDownWideNarrow from '@lucide/svelte/icons/arrow-down-wide-narrow';
+	import X from '@lucide/svelte/icons/x';
+	import { amiibos, catalogNumbers, series } from '../../store';
 	import HeroHeader from './HeroHeader.svelte';
-
+	import Exhibit from './Exhibit.svelte';
+	type Status = 'all' | 'missing' | NonNullable<Amiibo['status']>;
 	interface Props {
-		initialStatus?: 'all' | 'collected' | 'missing' | 'in_transit';
+		initialStatus?: Status;
 		initialView?: 'grid' | 'list';
 	}
-
 	let { initialStatus = 'all', initialView = 'grid' }: Props = $props();
-
-	type SortOption = 'release-desc' | 'collect-desc' | 'name' | 'series';
-
-	const mobileMediaQuery = '(max-width: 900px)';
-	const getTimestamp = (date?: string | null) => (date ? Date.parse(date.replaceAll('.', '-')) : 0);
-
-	let activeFilter = $state<string>(initialStatus);
+	let status = $state(initialStatus);
+	let list = $state(initialView === 'list');
 	let query = $state('');
-	let sortBy = $state<SortOption>('release-desc');
-	let viewMode = $state<'grid' | 'list'>(initialView);
-	let flippedCards = $state(new Map<string, boolean>());
-
-	const toggleFlip = (id: string) => {
-		const current = flippedCards.get(id) ?? false;
-		flippedCards.set(id, !current);
-		flippedCards = new Map(flippedCards);
+	let group = $state('');
+	const sortLabels: Record<string, string> = {
+		release: '发售时间',
+		collected: '收集时间',
+		name: '名称',
+		series: '系列'
 	};
-
-	const { AMIIBO_IMG_ENDPOINT } = CONFIG;
-	const seriesLabels: Record<string, string> = {
+	let sort = $state('release');
+	const labels: Record<string, string> = {
 		'30th Anniversary': '30周年',
 		'Breath of the Wild': '旷野之息',
 		'Super Smash Bros.': '大乱斗',
 		'Tears of the Kingdom': '王国之泪',
 		'The Legend of Zelda': '塞尔达传说'
 	};
-
-	const collectedCount = $derived($collectedInfo.collectedNum);
-	const totalCount = $derived($collectedInfo.totalNum);
-	const missingCount = $derived(Math.max(totalCount - collectedCount, 0));
-	const inTransitCount = $derived(
-		$amiibos.filter((amiibo) => amiibo.status === 'in_transit').length
-	);
-	const todayStr = $derived.by(() => {
-		const d = new Date();
-		return `${d.getFullYear()}.${String(d.getMonth() + 1).padStart(2, '0')}.${String(d.getDate()).padStart(2, '0')}`;
+	const filters: { key: Status; label: string }[] = [
+		{ key: 'all', label: '全部' },
+		{ key: 'collected', label: '已收集' },
+		{ key: 'missing', label: '未收集' },
+		{ key: 'in_transit', label: '在途' }
+	];
+	const matches = (a: Amiibo, key: Status) => key === 'all' || (a.status ?? 'missing') === key;
+	const candidates = $derived.by(() => {
+		const needle = query.trim().toLowerCase();
+		return $amiibos.filter(
+			(a) =>
+				(!group || group === a.series) &&
+				[a.name, a.nameEn, a.series, labels[a.series]].join(' ').toLowerCase().includes(needle)
+		);
 	});
-	const pendingCount = $derived($amiibos.filter((amiibo) => amiibo.releaseDate > todayStr).length);
-	const collectedAmiibos = $derived($amiibos.filter((amiibo) => amiibo.status === 'collected'));
-	const latestCollectedDate = $derived.by(() => {
-		const dates = collectedAmiibos
-			.map((amiibo) => amiibo.collectedInfo?.collectDate)
-			.filter((date): date is string => Boolean(date))
-			.sort((a, b) => getTimestamp(b) - getTimestamp(a));
-		return dates[0] ?? '';
-	});
-
-	const statusFilters = $derived.by(() => {
-		return [
-			{ key: 'all', label: '全部', count: totalCount },
-			{ key: 'collected', label: '已收集', count: collectedCount },
-			{ key: 'missing', label: '未收集', count: missingCount },
-			{ key: 'in_transit', label: '在途', count: inTransitCount }
-		];
-	});
-
-	const seriesFilters = $derived.by(() =>
-		$series.map((item) => ({
-			key: `series:${item.name}`,
-			label: seriesLabels[item.name] ?? item.name,
-			count: item.total,
-			collectedPercent: item.total ? Math.round((item.collected / item.total) * 100) : 0
-		}))
-	);
-
-	const filteredAmiibos = $derived.by(() => {
-		const normalizedQuery = query.trim().toLowerCase();
-
-		return [...$amiibos]
-			.filter((amiibo) => {
-				if (activeFilter === 'collected') {
-					return amiibo.status === 'collected';
-				}
-
-				if (activeFilter === 'missing') {
-					return amiibo.status !== 'collected';
-				}
-
-				if (activeFilter === 'in_transit') {
-					return amiibo.status === 'in_transit';
-				}
-
-				if (activeFilter.startsWith('series:')) {
-					return amiibo.series === activeFilter.replace('series:', '');
-				}
-
-				return activeFilter === 'all';
-			})
-			.filter((amiibo) => {
-				if (!normalizedQuery) {
-					return true;
-				}
-
-				return `${amiibo.name} ${amiibo.series}`.toLowerCase().includes(normalizedQuery);
-			})
-			.sort((a, b) => {
-				if (sortBy === 'name') {
-					return a.name.localeCompare(b.name, 'zh-Hans-CN');
-				}
-
-				if (sortBy === 'series') {
-					return a.series.localeCompare(b.series, 'zh-Hans-CN');
-				}
-
-				if (sortBy === 'collect-desc') {
-					return (
-						getTimestamp(b.collectedInfo?.collectDate) - getTimestamp(a.collectedInfo?.collectDate)
-					);
-				}
-
-				return getTimestamp(b.releaseDate) - getTimestamp(a.releaseDate);
-			});
-	});
-
-	const imgUrl = (amiibo: Amiibo) => `${AMIIBO_IMG_ENDPOINT}/${amiibo.images.toy}`;
-
-	onMount(() => {
-		if (initialView === 'grid' && window.matchMedia(mobileMediaQuery).matches) {
-			viewMode = 'list';
+	const visible = $derived.by(() => {
+		const items = candidates.filter((a) => matches(a, status));
+		switch (sort) {
+			case 'name':
+				return items.sort((a, b) => a.name.localeCompare(b.name, 'zh-CN'));
+			case 'series':
+				return items.sort((a, b) => a.series.localeCompare(b.series));
+			case 'collected':
+				return items.sort((a, b) =>
+					(b.collectedInfo?.collectDate ?? '').localeCompare(a.collectedInfo?.collectDate ?? '')
+				);
+			default:
+				return items;
 		}
 	});
 </script>
 
-<section class="museum-hero">
-	<HeroHeader
-		{totalCount}
-		{collectedCount}
-		{missingCount}
-		{inTransitCount}
-		{pendingCount}
-		seriesCount={$series.length}
-		{latestCollectedDate}
-		progressRate={$collectedInfo.progressRate}
-		{collectedAmiibos}
-	/>
-</section>
-
-<section class="museum-panel" id="museum-panel" aria-label="Amiibo 收藏馆">
-	<div class="museum-toolbar">
-		<div class="museum-filter-stack" aria-label="Amiibo 筛选">
-			<div class="museum-filter-row" aria-label="按状态筛选">
-				{#each statusFilters as item (item.key)}
-					<button
-						class:active={activeFilter === item.key}
-						type="button"
-						onclick={() => (activeFilter = item.key)}
-					>
-						{item.label} <small>{item.count}</small>
-					</button>
-				{/each}
-			</div>
-
-			<div class="museum-filter-row" aria-label="按系列筛选">
-				{#each seriesFilters as item (item.key)}
-					<button
-						class:active={activeFilter === item.key}
-						type="button"
-						onclick={() => (activeFilter = item.key)}
-					>
-						{item.label} <small>{item.count}</small>
-						{#if activeFilter === item.key}
-							<span class="museum-filter-percent">({item.collectedPercent}%)</span>
-						{/if}
-					</button>
-				{/each}
-			</div>
+<HeroHeader />
+<section class="wrap" id="museum-panel" aria-label="Amiibo 图鉴">
+	<div class="tools">
+		<div class="tabs">
+			{#each filters as filter (filter.key)}
+				<button aria-pressed={status === filter.key} onclick={() => (status = filter.key)}
+					>{filter.label}<small>{candidates.filter((a) => matches(a, filter.key)).length}</small
+					></button
+				>
+			{/each}
 		</div>
-
-		<div class="museum-controls">
-			<label class="museum-search">
-				<span>搜索</span>
-				<input bind:value={query} type="search" placeholder="搜索 Amiibo 名称..." />
-			</label>
-
-			<label>
-				<span>排序</span>
-				<select bind:value={sortBy}>
-					<option value="release-desc">默认排序</option>
-					<option value="collect-desc">收集时间</option>
-					<option value="name">名称</option>
-					<option value="series">系列</option>
+		<div class="controls">
+			<label class="search"
+				><Search size={18} /><input
+					type="search"
+					aria-label="搜索 Amiibo"
+					placeholder="搜索 Amiibo..."
+					bind:value={query}
+				/>
+				{#if query}<button aria-label="清空搜索" onclick={() => (query = '')}
+						><X size={16} /></button
+					>{/if}</label
+			>
+			<label class="series">
+				<span>{labels[group] || group || '全部系列'}</span><ChevronDown size={15} />
+				<select aria-label="系列" bind:value={group}>
+					<option value="">全部系列</option>
+					{#each $series as s (s.name)}<option value={s.name}
+							>{labels[s.name] ?? s.name} · {s.collected}/{s.total} ({Math.round(
+								(s.collected / s.total) * 100
+							)}%)</option
+						>{/each}
 				</select>
 			</label>
-
-			<div class="museum-view-switch" aria-label="视图切换">
-				<button
-					class:active={viewMode === 'grid'}
-					type="button"
-					title="网格"
-					onclick={() => (viewMode = 'grid')}
+			<label
+				><ArrowDownWideNarrow size={17} /><span>{sortLabels[sort]}</span><ChevronDown size={15} />
+				<select aria-label="排序" bind:value={sort}>
+					<option value="release">发售时间</option><option value="collected">收集时间</option
+					><option value="name">名称</option><option value="series">系列</option>
+				</select></label
+			>
+			<div class="views">
+				<button aria-label="网格" aria-pressed={!list} onclick={() => (list = false)}
+					><LayoutGrid size={18} /></button
 				>
-					<img src="/images/ui/view-grid.png" alt="" aria-hidden="true" />
-				</button>
-				<button
-					class:active={viewMode === 'list'}
-					type="button"
-					title="列表"
-					onclick={() => (viewMode = 'list')}
+				<button aria-label="列表" aria-pressed={list} onclick={() => (list = true)}
+					><List size={20} /></button
 				>
-					☰
-				</button>
 			</div>
 		</div>
 	</div>
-
-	<div class={viewMode === 'grid' ? 'museum-card-grid' : 'museum-card-list'}>
-		{#each filteredAmiibos as amiibo (amiibo.id)}
-			{#if viewMode === 'grid'}
-				<!-- svelte-ignore a11y_no_noninteractive_element_to_interactive_role -->
-				<article
-					class:collected={amiibo.status === 'collected'}
-					class:in-transit={amiibo.status === 'in_transit'}
-					class:flipped={flippedCards.get(amiibo.id)}
-					class="museum-card"
-					id={amiibo.id}
-					onclick={() => toggleFlip(amiibo.id)}
-					onkeydown={(e) => {
-						if (e.key === 'Enter') toggleFlip(amiibo.id);
-					}}
-					role="button"
-					tabindex="0"
+	<div class="catalog" class:list>
+		{#each visible as item (item.id)}
+			<Exhibit
+				{item}
+				{list}
+				number={$catalogNumbers.get(item.id)}
+				seriesName={labels[item.series] ?? item.series}
+			/>
+		{:else}
+			<div class="empty">
+				<p>没有符合条件的 Amiibo</p>
+				<button
+					onclick={() => {
+						query = '';
+						group = '';
+						status = 'all';
+					}}>清除筛选</button
 				>
-					<div class="museum-card-inner">
-						<div class="museum-card-front">
-							<span class="museum-card-mark">{amiibo.status === 'collected' ? '✓' : '◇'}</span>
-							<div class="museum-card-image">
-								<img src={imgUrl(amiibo)} alt={amiibo.name} />
-							</div>
-							<div class="museum-card-body">
-								<h2>{amiibo.name}</h2>
-								{#if amiibo.nameEn}
-									<span class="museum-card-nameen">（{amiibo.nameEn}）</span>
-								{/if}
-							</div>
-						</div>
-						<div class="museum-card-back">
-							<p>{amiibo.description}</p>
-							<p>{amiibo.series}</p>
-							<span>发布日 {formatDate(amiibo.releaseDate)}</span>
-							{#if amiibo.collectedInfo}
-								<em>
-									{#if amiibo.collectedInfo.collectDate}
-										收集日 {formatDate(amiibo.collectedInfo.collectDate)} ·
-									{/if}
-									花费 ¥{amiibo.collectedInfo.price}
-								</em>
-							{/if}
-							<a
-								href={amiibo.detail}
-								target="_blank"
-								rel="noreferrer"
-								class="museum-detail-link"
-								onclick={(e) => e.stopPropagation()}>Amiibo 详情 ↗</a
-							>
-						</div>
-					</div>
-				</article>
-			{:else}
-				<article
-					class:collected={amiibo.status === 'collected'}
-					class:in-transit={amiibo.status === 'in_transit'}
-					class="museum-card"
-					id={amiibo.id}
-				>
-					<div class="museum-card-inner">
-						<div class="museum-card-front">
-							<span class="museum-card-mark">{amiibo.status === 'collected' ? '✓' : '◇'}</span>
-							<div class="museum-card-image">
-								<img src={imgUrl(amiibo)} alt={amiibo.name} />
-							</div>
-							<div class="museum-card-body">
-								<h2>{amiibo.name}</h2>
-								{#if amiibo.nameEn}
-									<span class="museum-card-nameen">（{amiibo.nameEn}）</span>
-								{/if}
-								<p>{amiibo.description}</p>
-								<p>{amiibo.series}</p>
-								<span>发布日 {formatDate(amiibo.releaseDate)}</span>
-								{#if amiibo.collectedInfo}
-									<em>
-										{#if amiibo.collectedInfo.collectDate}
-											收集日 {formatDate(amiibo.collectedInfo.collectDate)} ·
-										{/if}
-										花费 ¥{amiibo.collectedInfo.price}
-									</em>
-								{/if}
-								<a
-									href={amiibo.detail}
-									target="_blank"
-									rel="noreferrer"
-									class="museum-detail-link"
-									onclick={(e) => e.stopPropagation()}>Amiibo 详情 ↗</a
-								>
-							</div>
-						</div>
-					</div>
-				</article>
-			{/if}
+			</div>
 		{/each}
 	</div>
 </section>
+
+<style>
+	.tools,
+	.controls,
+	.tabs,
+	.views,
+	label,
+	button {
+		display: flex;
+		align-items: center;
+	}
+	.tools {
+		justify-content: space-between;
+		gap: 18px;
+		flex-wrap: wrap;
+		margin: 30px 0 24px;
+	}
+	.controls {
+		gap: 10px;
+		font-size: 14px;
+		color: #465953;
+	}
+	.tabs {
+		gap: clamp(16px, 2vw, 36px);
+	}
+	.tabs button {
+		gap: 7px;
+		font-size: 16px;
+		font-weight: 550;
+		color: #61706b;
+		height: 42px;
+		position: relative;
+	}
+	.tabs button[aria-pressed='true'],
+	.tabs button:hover {
+		color: var(--accent);
+	}
+	.tabs button[aria-pressed='true']:after {
+		content: '';
+		position: absolute;
+		bottom: -3px;
+		inset-inline: 0;
+		height: 3px;
+		background: currentColor;
+		border-radius: 10px;
+	}
+	small {
+		font: 600 12px/21px Arial;
+		background: #e9ebe6;
+		min-width: 22px;
+		padding: 0 6px;
+		border-radius: 12px;
+	}
+	[aria-pressed='true'] small {
+		background: var(--accent);
+		color: white;
+	}
+	label,
+	.views {
+		height: 40px;
+		border: 1px solid #dddfd8;
+		border-radius: 9px;
+		background: white;
+	}
+	label {
+		position: relative;
+		gap: 9px;
+		padding: 0 13px;
+		white-space: nowrap;
+	}
+	label:focus-within {
+		outline: 2px solid var(--accent);
+	}
+	select {
+		position: absolute;
+		inset: 0;
+		width: 100%;
+		opacity: 0;
+	}
+	.search {
+		width: clamp(180px, 16vw, 280px);
+		color: #7b8984;
+	}
+	input {
+		min-width: 0;
+		width: 100%;
+		outline: none;
+		color: #23463b;
+	}
+	input::-webkit-search-cancel-button {
+		display: none;
+	}
+	.views {
+		padding: 3px;
+		gap: 2px;
+	}
+	.views button {
+		width: 34px;
+		height: 32px;
+		justify-content: center;
+		border-radius: 6px;
+	}
+	.views button[aria-pressed='true'] {
+		background: var(--accent);
+		color: white;
+	}
+	.catalog {
+		display: grid;
+		grid-template-columns: repeat(5, minmax(0, 1fr));
+		gap: clamp(14px, 1.45vw, 24px);
+	}
+	.catalog.list {
+		grid-template-columns: 100%;
+		gap: 12px;
+	}
+	.empty {
+		grid-column: 1/-1;
+		padding: 70px 0;
+		text-align: center;
+	}
+	.empty button {
+		margin: 18px auto;
+		color: var(--accent);
+		text-decoration: underline;
+	}
+	@media (max-width: 1190px) {
+		.catalog {
+			grid-template-columns: repeat(4, minmax(0, 1fr));
+		}
+		.controls {
+			flex: auto;
+		}
+		.search {
+			flex: 1;
+			min-width: 155px;
+		}
+	}
+	@media (max-width: 950px) {
+		.catalog {
+			grid-template-columns: repeat(3, minmax(0, 1fr));
+		}
+	}
+	@media (max-width: 700px) {
+		.catalog {
+			grid-template-columns: repeat(2, minmax(0, 1fr));
+			gap: 12px;
+		}
+		.tools {
+			margin: 15px 0 16px;
+		}
+		.tabs {
+			width: 100%;
+			justify-content: space-between;
+			gap: 4px;
+		}
+		.tabs button {
+			font-size: 14px;
+			gap: 4px;
+		}
+		small {
+			font-size: 11px;
+			min-width: 18px;
+			padding: 0 4px;
+		}
+		.controls {
+			display: grid;
+			grid-template-columns: 1fr 1.1fr auto;
+			gap: 8px;
+			font-size: 13px;
+			width: 100%;
+		}
+		.search {
+			grid-column: 1/-1;
+			width: 100%;
+		}
+		label {
+			justify-content: center;
+			gap: 4px;
+			padding: 0 6px;
+		}
+		.search {
+			padding: 0 10px;
+			gap: 10px;
+		}
+	}
+</style>
